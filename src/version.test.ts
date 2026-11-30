@@ -11,7 +11,7 @@ import {
   tt_version_compare,
   tt_version_prefix,
   tt_versions_from_refs
-} from './version'
+} from './version.js'
 
 describe('semver_max', () => {
   it('takes the only version against the empty one', () => {

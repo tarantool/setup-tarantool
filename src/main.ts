@@ -17,7 +17,7 @@ import {
   tarantool_versions,
   tt_version_prefix,
   tt_versions_from_refs
-} from './version'
+} from './version.js'
 
 const nightlyBuild =
   (core.getInput('nightly-build') || 'false').toUpperCase() === 'TRUE'

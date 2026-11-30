@@ -58,12 +58,17 @@ runs:
   steps:
     - id: get-latest-version
       run: |
-        node <<'SCRIPT'
+        node --input-type=module <<'SCRIPT'
           process.env['INPUT_TARANTOOL-VERSION'] = '${{ inputs.tarantool-series }}'
           process.env['INPUT_NIGHTLY-BUILD'] = '${{ inputs.nightly-build }}'
-          require('./dist/main').latest_version().then(v => {
+          /*
+           * The action reads its inputs when it's loaded, so it's
+           * imported after they're set, not by a static import.
+           */
+          const action = await import('./dist/main/index.js')
+          action.latest_version().then(v => {
             console.log(`package: ${v}`)
-            require('./dist/main').setActionOutput('package', v);
+            action.setActionOutput('package', v);
 
             /*
              * 1.10.13.0.g1d2c5aad5-1
@@ -103,10 +108,10 @@ runs:
             console.log(`abc-d: ${abc_d}`)
             console.log(`git-describe: ${git_describe}`)
 
-            require('./dist/main').setActionOutput('abc', abc);
-            require('./dist/main').setActionOutput('abcd', abcd);
-            require('./dist/main').setActionOutput('abc-d', abc_d);
-            require('./dist/main').setActionOutput('git-describe', git_describe);
+            action.setActionOutput('abc', abc);
+            action.setActionOutput('abcd', abcd);
+            action.setActionOutput('abc-d', abc_d);
+            action.setActionOutput('git-describe', git_describe);
           })
         SCRIPT
       shell: bash
