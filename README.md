@@ -17,7 +17,7 @@ This action will set up [Tarantool](https://www.tarantool.io) environment and **
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: tarantool/setup-tarantool@v4
     with:
       tarantool-version: '2.11'
@@ -30,7 +30,7 @@ steps:
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: tarantool/setup-tarantool@v4
     with:
       tarantool-version: '2.11.7'
@@ -56,7 +56,7 @@ tarantool 3 (tt 2 while tt 3 has pre-releases only).
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: tarantool/setup-tarantool@v4
     with:
       tarantool-version: '3'
@@ -69,7 +69,7 @@ steps:
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: tarantool/setup-tarantool@v4
     with:
       tarantool-version: '2.6'  # or, say, '2.6.1.0' for exact version

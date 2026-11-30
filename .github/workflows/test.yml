@@ -26,7 +26,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -A-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: latest-version
         uses: ./.github/actions/latest-version
@@ -74,7 +74,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -B-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Setup Tarantool
         uses: ./
         with:
@@ -97,7 +97,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -C-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: latest-version
         uses: ./.github/actions/latest-version
@@ -154,7 +154,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -D-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: latest-version
         uses: ./.github/actions/latest-version
@@ -200,7 +200,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -E-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: latest-version
         uses: ./.github/actions/latest-version
@@ -247,7 +247,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -F-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: latest-version
         uses: ./.github/actions/latest-version
@@ -330,7 +330,7 @@ jobs:
       # on all Ubuntu versions.
       TARANTOOL_CACHE_KEY_SUFFIX: -G-${{ matrix.tarantool }}-${{ matrix.runs-on }}-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install ${{ matrix.tarantool }} (non-cached)
         uses: ./
@@ -378,7 +378,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -J-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install ${{ matrix.tarantool }}, tt '${{ matrix.tt }}'
         uses: ./
@@ -426,7 +426,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -K-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Attempt to install ${{ matrix.tarantool }}, tt '${{ matrix.tt }}' (expect failure)
         uses: ./
@@ -456,7 +456,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -H-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Attempt to install 1.10.999 (expect failure)
         uses: ./
@@ -478,7 +478,7 @@ jobs:
     env:
       TARANTOOL_CACHE_KEY_SUFFIX: -I-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Verify non-cached installation. The cached one has exactly
       # same luarocks, no need to verify it.
