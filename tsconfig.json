@@ -1,9 +1,10 @@
 {
   "compilerOptions": {
     "esModuleInterop": true,
-    "module": "commonjs",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
     "strict": true,
-    "target": "ES2019",
+    "target": "ES2022",
     "outDir": "./lib",
     "rootDir": "./src",
   },

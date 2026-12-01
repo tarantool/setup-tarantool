@@ -1,1 +1,3 @@
-require("./main").run()
+import {run} from './main/index.js'
+
+run()
