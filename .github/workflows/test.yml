@@ -4,6 +4,24 @@ on:
   push:
 
 jobs:
+  # Unit tests of the functions that don't need a runner
+  # environment: version parsing and comparison, the repository
+  # URLs and so on. See src/version.test.ts.
+  unit-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The action itself runs on node 20, see action.yml.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm ci
+
+      - run: npm test
+
   test:
     strategy:
       fail-fast: false

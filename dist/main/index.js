@@ -41049,6 +41049,7 @@ const io = __importStar(__nccwpck_require__(94994));
 const tc = __importStar(__nccwpck_require__(33472));
 const path = __importStar(__nccwpck_require__(16928));
 const fs = __importStar(__nccwpck_require__(79896));
+const version_1 = __nccwpck_require__(311);
 const nightlyBuild = (core.getInput('nightly-build') || 'false').toUpperCase() === 'TRUE';
 const tarantool_version = core.getInput('tarantool-version', { required: true });
 // Debian/Ubuntu uses amd64/arm64 naming.
@@ -41068,10 +41069,6 @@ async function capture(cmd, options) {
 function tarantool_version_major() {
     const parts = tarantool_version.split('.', 2);
     return Number(parts[0]);
-}
-function tarantool_version_minor() {
-    const parts = tarantool_version.split('.', 2);
-    return Number(parts[1]);
 }
 let _lsb_release;
 async function lsb_release() {
@@ -41112,59 +41109,8 @@ async function dpkg_list() {
     output.split('\n').forEach(l => ret.add(l));
     return ret;
 }
-function semver_max(a, b) {
-    const re = /[.-]/;
-    var pa = a.split(re);
-    var pb = b.split(re);
-    for (var i = 0;; i++) {
-        var na = Number(pa[i]);
-        var nb = Number(pb[i]);
-        if (na > nb)
-            return a;
-        if (nb > na)
-            return b;
-        if (!isNaN(na) && isNaN(nb))
-            return a;
-        if (isNaN(na) && !isNaN(nb))
-            return b;
-        if (isNaN(na) && isNaN(nb))
-            return pa[i] >= pb[i] ? a : b;
-    }
-}
 function construct_base_url() {
-    const major = tarantool_version_major();
-    const minor = tarantool_version_minor();
-    var tarantool_series;
-    // Assume that just 2 is latest 2, so it is 2.10+ too.
-    if (major >= 3 ||
-        (major == 2 && minor >= 10) ||
-        (major == 2 && isNaN(minor))) {
-        /*
-         * 2.10+ -- the new release policy is in effect.
-         *
-         * A release series is determined by a major version.
-         * Nightly builds are not provided.
-         *
-         * https://github.com/tarantool/tarantool/discussions/6182
-         */
-        tarantool_series = `series-${major}`;
-        if (nightlyBuild) {
-            throw new Error(`${tarantool_series} does not offer nightly builds`);
-        }
-    }
-    else {
-        /*
-         * 1.10, 2.1, ..., 2.8 -- old release policy is in effect.
-         *
-         * A release series is determined by major and minor
-         * versions. There are release and nightly builds (separate
-         * repositories).
-         */
-        tarantool_series = `${major}.${minor}`;
-    }
-    return ('https://download.tarantool.org/tarantool/' +
-        (nightlyBuild ? '' : 'release/') +
-        tarantool_series);
+    return (0, version_1.tarantool_base_url)(tarantool_version, nightlyBuild);
 }
 async function available_versions(version_prefix) {
     const baseUrl = construct_base_url();
@@ -41178,49 +41124,16 @@ async function available_versions(version_prefix) {
         }
         return response.readBody();
     })
-        .then(output => {
-        let versions = new Array();
-        output
-            .split('\n\n')
-            .filter(paragraph => paragraph.match(/^Package: tarantool$/m))
-            .forEach(paragraph => {
-            const match = paragraph.match(/^Version: (.+)$/m);
-            if (match) {
-                let v = match[1];
-                /*
-                 * Add a full stop or a hyphen into the end of the
-                 * prefix to, say, don't return 1.10.10, when the
-                 * version prefix is 1.10.1.
-                 *
-                 * The version format varies for series-2 and
-                 * series-3. Examples:
-                 *
-                 * series-2: 2.11.2.g1bac2d257b-1
-                 * series-3: 3.0.1-1
-                 *
-                 * So, we need to add a period and a hyphen both.
-                 */
-                if (!version_prefix ||
-                    v.startsWith(version_prefix + '.') ||
-                    v.startsWith(version_prefix + '-')) {
-                    versions.push(v);
-                }
-            }
-        });
-        return versions;
-    });
+        .then(output => (0, version_1.tarantool_versions)(output, version_prefix));
 }
 async function latest_version(version_prefix = tarantool_version) {
     return available_versions(version_prefix).then(versions => {
         let max = '';
         versions.forEach(v => {
-            max = semver_max(max, v);
+            max = (0, version_1.semver_max)(max, v);
         });
         return max;
     });
-}
-function glob_to_regex(glob) {
-    return new RegExp(glob.replace(/\./g, '\\.').replace(/\*/g, '.*').replace(/\?/g, '.'));
 }
 function list_files_in_dir(directory, files = []) {
     fs.readdirSync(directory).forEach(file => {
@@ -41250,7 +41163,7 @@ function dpkg_read_config() {
             dpkgExcludesFile.split('\n').forEach(line => {
                 // Exclude
                 if (line.startsWith(excludePattern)) {
-                    const regex = glob_to_regex(line.substring(excludePattern.length));
+                    const regex = (0, version_1.glob_to_regex)(line.substring(excludePattern.length));
                     dpkgConfig.includes.push({
                         include: false,
                         path: regex
@@ -41259,7 +41172,7 @@ function dpkg_read_config() {
                 }
                 // Include
                 if (line.startsWith(includePattern)) {
-                    const regex = glob_to_regex(line.substring(includePattern.length));
+                    const regex = (0, version_1.glob_to_regex)(line.substring(includePattern.length));
                     dpkgConfig.includes.push({
                         include: true,
                         path: regex
@@ -41275,19 +41188,9 @@ function dpkg_read_config() {
     // https://groups.google.com/g/linux.debian.bugs.dist/c/w5HiAxl7e7Y
     dpkgConfig.includes.push({
         include: false,
-        path: glob_to_regex('/usr/share/man/man3/LIST_*.3')
+        path: (0, version_1.glob_to_regex)('/usr/share/man/man3/LIST_*.3')
     });
     return dpkgConfig;
-}
-function dpkg_is_file_included(dpkgConfig, filepath) {
-    var included = true;
-    dpkgConfig.includes.forEach(include => {
-        if (include.path.test(filepath)) {
-            included = include.include;
-            return;
-        }
-    });
-    return included;
 }
 async function run_linux() {
     if (arch !== 'amd64' && arch !== 'arm64') {
@@ -41372,7 +41275,7 @@ async function run_linux() {
         const output = await capture(`sudo dpkg -L ${pkg}`, { silent: true });
         const files = output
             .split('\n')
-            .filter(f => dpkg_is_file_included(dpkgConfig, f))
+            .filter(f => (0, version_1.dpkg_is_file_included)(dpkgConfig, f))
             .filter(f => {
             try {
                 return fs.statSync(f).isFile();
@@ -41403,21 +41306,269 @@ function tt_archive_name(version) {
     return `tt-${version}-linux-${arch}.tar.gz`;
 }
 /*
- * Returns the prefix of the tt versions to install: say, '2',
- * '2.15', '2.15.0' or '' for any stable tt. undefined means
- * that tt isn't requested.
+ * tt versions are taken from the tags of its repository, say,
+ * v2.15.0: each tag has a GitHub release. The tags are fetched
+ * the same way as `git ls-remote` does it, but without the git
+ * executable, which a container image may miss. Unlike GitHub
+ * API, which allows an anonymous client only 60 requests per
+ * hour, it needs no token.
+ *
+ * See tt_versions_from_refs() for the versions it gives.
+ */
+async function tt_versions(version_prefix) {
+    const response = await http_get('https://github.com/tarantool/tt.git/info/refs?service=git-upload-pack');
+    if (response.message.statusCode !== 200) {
+        response.message.resume();
+        throw new Error(`server replied ${response.message.statusCode}`);
+    }
+    const body = await response.readBody();
+    return (0, version_1.tt_versions_from_refs)(body, version_prefix);
+}
+/*
+ * tt is a static executable, so it is taken from the release
+ * archive as is and added to PATH.
+ */
+async function install_tt(tt_prefix) {
+    const tt_name = tt_prefix ? `tt ${tt_prefix}` : 'tt';
+    await core.group(`Installing ${tt_name}`, async () => {
+        for (const version of await tt_versions(tt_prefix)) {
+            /*
+             * A self-hosted runner keeps the tool cache between jobs.
+             * tc.find() takes only a completely cached tt.
+             */
+            const cached = tc.find('tt', version, arch);
+            if (cached) {
+                core.info(`tt ${version} is found in ${cached}`);
+                core.addPath(cached);
+                return;
+            }
+            const url = 'https://github.com/tarantool/tt/releases/download/' +
+                `v${version}/${tt_archive_name(version)}`;
+            core.info('HTTP GET ' + url);
+            let archive;
+            try {
+                archive = await tc.downloadTool(url);
+            }
+            catch (error) {
+                /*
+                 * Some releases have no archive for the arch, say,
+                 * 2.15.1 has no arm64 one. The archives of a just tagged
+                 * release may be not uploaded yet too.
+                 */
+                if (error instanceof tc.HTTPError && error.httpStatusCode === 404) {
+                    core.info(`tt ${version} has no ${arch} archive, skipping`);
+                    continue;
+                }
+                throw error;
+            }
+            /*
+             * The files in the archive are owned by uid 1001: don't
+             * restore the owner if the action is run by root, say, in
+             * a container job.
+             */
+            const unpacked = await tc.extractTar(archive, undefined, [
+                'xz',
+                '--no-same-owner'
+            ]);
+            /*
+             * The tool cache may be on another filesystem than the
+             * temporary directory, say, both are separate mounts in a
+             * container job. So tt is copied, not moved.
+             */
+            const dir = await tc.cacheFile(path.join(unpacked, 'tt'), 'tt', 'tt', version, arch);
+            await io.rmRF(unpacked);
+            await io.rmRF(archive);
+            core.info(`tt ${version} is installed into ${dir}`);
+            core.addPath(dir);
+            return;
+        }
+        throw new Error(`There is no ${tt_name} release for ${arch}`);
+    });
+}
+async function run() {
+    if (process.platform !== 'linux') {
+        core.setFailed(`Action doesn't support ${process.platform} platform`);
+        return;
+    }
+    let tt_prefix;
+    await Promise.resolve()
+        .then(_ => {
+        /*
+         * tt-version is checked before tarantool is installed to
+         * fail early if it is wrong.
+         */
+        tt_prefix = (0, version_1.tt_version_prefix)(core.getInput('tt-version'), tarantool_version);
+        return run_linux();
+    })
+        .then(_ => {
+        return exec.exec('tarantool --version');
+    })
+        .then(async (_) => {
+        if (tt_prefix !== undefined) {
+            await install_tt(tt_prefix);
+            await exec.exec('tt version');
+        }
+    })
+        .catch(error => {
+        if (error instanceof Error) {
+            core.setFailed(error.message);
+        }
+        else {
+            core.setFailed(`No error message`);
+        }
+    });
+}
+// Export core.setOutput() to use in testing of setup-tarantool.
+function setActionOutput(name, value) {
+    core.setOutput(name, value);
+}
+
+
+/***/ }),
+
+/***/ 311:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/*
+ * Pure functions of the action: they don't read the action's
+ * inputs, run commands or access the network, so they're covered
+ * by unit tests (see version.test.ts).
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.semver_max = semver_max;
+exports.tarantool_base_url = tarantool_base_url;
+exports.tarantool_versions = tarantool_versions;
+exports.glob_to_regex = glob_to_regex;
+exports.dpkg_is_file_included = dpkg_is_file_included;
+exports.tt_version_prefix = tt_version_prefix;
+exports.tt_versions_from_refs = tt_versions_from_refs;
+exports.tt_version_compare = tt_version_compare;
+function semver_max(a, b) {
+    const re = /[.-]/;
+    var pa = a.split(re);
+    var pb = b.split(re);
+    for (var i = 0;; i++) {
+        var na = Number(pa[i]);
+        var nb = Number(pb[i]);
+        if (na > nb)
+            return a;
+        if (nb > na)
+            return b;
+        if (!isNaN(na) && isNaN(nb))
+            return a;
+        if (isNaN(na) && !isNaN(nb))
+            return b;
+        if (isNaN(na) && isNaN(nb))
+            return pa[i] >= pb[i] ? a : b;
+    }
+}
+/*
+ * Returns the URL of the repository with the given tarantool
+ * version: say, 1.10, 2.11 or 3.
+ */
+function tarantool_base_url(tarantool_version, nightly_build) {
+    const parts = tarantool_version.split('.', 2);
+    const major = Number(parts[0]);
+    const minor = Number(parts[1]);
+    var tarantool_series;
+    // Assume that just 2 is latest 2, so it is 2.10+ too.
+    if (major >= 3 ||
+        (major == 2 && minor >= 10) ||
+        (major == 2 && isNaN(minor))) {
+        /*
+         * 2.10+ -- the new release policy is in effect.
+         *
+         * A release series is determined by a major version.
+         * Nightly builds are not provided.
+         *
+         * https://github.com/tarantool/tarantool/discussions/6182
+         */
+        tarantool_series = `series-${major}`;
+        if (nightly_build) {
+            throw new Error(`${tarantool_series} does not offer nightly builds`);
+        }
+    }
+    else {
+        /*
+         * 1.10, 2.1, ..., 2.8 -- old release policy is in effect.
+         *
+         * A release series is determined by major and minor
+         * versions. There are release and nightly builds (separate
+         * repositories).
+         */
+        tarantool_series = `${major}.${minor}`;
+    }
+    return ('https://download.tarantool.org/tarantool/' +
+        (nightly_build ? '' : 'release/') +
+        tarantool_series);
+}
+/*
+ * Returns the versions of the tarantool package from the
+ * Packages index of an APT repository that start with the given
+ * prefix. The '' prefix gives all of them.
+ */
+function tarantool_versions(packages, version_prefix) {
+    let versions = new Array();
+    packages
+        .split('\n\n')
+        .filter(paragraph => paragraph.match(/^Package: tarantool$/m))
+        .forEach(paragraph => {
+        const match = paragraph.match(/^Version: (.+)$/m);
+        if (match) {
+            let v = match[1];
+            /*
+             * Add a full stop or a hyphen into the end of the
+             * prefix to, say, don't return 1.10.10, when the
+             * version prefix is 1.10.1.
+             *
+             * The version format varies for series-2 and
+             * series-3. Examples:
+             *
+             * series-2: 2.11.2.g1bac2d257b-1
+             * series-3: 3.0.1-1
+             *
+             * So, we need to add a period and a hyphen both.
+             */
+            if (!version_prefix ||
+                v.startsWith(version_prefix + '.') ||
+                v.startsWith(version_prefix + '-')) {
+                versions.push(v);
+            }
+        }
+    });
+    return versions;
+}
+function glob_to_regex(glob) {
+    return new RegExp(glob.replace(/\./g, '\\.').replace(/\*/g, '.*').replace(/\?/g, '.'));
+}
+function dpkg_is_file_included(dpkgConfig, filepath) {
+    var included = true;
+    dpkgConfig.includes.forEach(include => {
+        if (include.path.test(filepath)) {
+            included = include.include;
+            return;
+        }
+    });
+    return included;
+}
+/*
+ * Returns the prefix of the tt versions to install for the
+ * requested tt version (the tt-version input): say, '2', '2.15',
+ * '2.15.0' or '' for any stable tt. undefined means that tt isn't
+ * requested.
  *
  * tt 3 doesn't support tarantool < 3. 'any' gives the latest tt
  * that supports the tarantool version: tt 2 for tarantool < 3.
  * Another version is installed as requested or the action
  * fails, so tt 3 for tarantool < 3 is an error.
  */
-function tt_version_prefix() {
-    const requested = core.getInput('tt-version');
+function tt_version_prefix(requested, tarantool_version) {
     if (!requested) {
         return undefined;
     }
-    const tt_2_only = tarantool_version_major() < 3;
+    const tt_2_only = Number(tarantool_version.split('.', 2)[0]) < 3;
     if (requested === 'any') {
         return tt_2_only ? '2' : '';
     }
@@ -41428,12 +41579,9 @@ function tt_version_prefix() {
     return requested;
 }
 /*
- * tt versions are taken from the tags of its repository, say,
- * v2.15.0: each tag has a GitHub release. The tags are fetched
- * the same way as `git ls-remote` does it, but without the git
- * executable, which a container image may miss. Unlike GitHub
- * API, which allows an anonymous client only 60 requests per
- * hour, it needs no token.
+ * Returns the tt versions with the given prefix from the tags of
+ * its repository, given as a git smart HTTP response (see
+ * tt_versions() in main.ts).
  *
  * A tag with a suffix, say, v3.0.0-alpha.1, is a pre-release. It
  * is taken only if it is requested exactly, so tt 3 gives the
@@ -41441,15 +41589,9 @@ function tt_version_prefix() {
  *
  * The versions are sorted from the latest to the oldest one.
  */
-async function tt_versions(version_prefix) {
-    const response = await http_get('https://github.com/tarantool/tt.git/info/refs?service=git-upload-pack');
-    if (response.message.statusCode !== 200) {
-        response.message.resume();
-        throw new Error(`server replied ${response.message.statusCode}`);
-    }
-    const body = await response.readBody();
+function tt_versions_from_refs(refs, version_prefix) {
     let versions = new Array();
-    body.split('\n').forEach(line => {
+    refs.split('\n').forEach(line => {
         /*
          * A line is a pkt-line of git's smart HTTP protocol:
          * <length><sha> refs/tags/v2.15.0. The first ref also has
@@ -41529,104 +41671,6 @@ function tt_version_compare(a, b) {
 function split_once(s, separator) {
     const i = s.indexOf(separator);
     return i < 0 ? [s, undefined] : [s.slice(0, i), s.slice(i + 1)];
-}
-/*
- * tt is a static executable, so it is taken from the release
- * archive as is and added to PATH.
- */
-async function install_tt(tt_prefix) {
-    const tt_name = tt_prefix ? `tt ${tt_prefix}` : 'tt';
-    await core.group(`Installing ${tt_name}`, async () => {
-        for (const version of await tt_versions(tt_prefix)) {
-            /*
-             * A self-hosted runner keeps the tool cache between jobs.
-             * tc.find() takes only a completely cached tt.
-             */
-            const cached = tc.find('tt', version, arch);
-            if (cached) {
-                core.info(`tt ${version} is found in ${cached}`);
-                core.addPath(cached);
-                return;
-            }
-            const url = 'https://github.com/tarantool/tt/releases/download/' +
-                `v${version}/${tt_archive_name(version)}`;
-            core.info('HTTP GET ' + url);
-            let archive;
-            try {
-                archive = await tc.downloadTool(url);
-            }
-            catch (error) {
-                /*
-                 * Some releases have no archive for the arch, say,
-                 * 2.15.1 has no arm64 one. The archives of a just tagged
-                 * release may be not uploaded yet too.
-                 */
-                if (error instanceof tc.HTTPError && error.httpStatusCode === 404) {
-                    core.info(`tt ${version} has no ${arch} archive, skipping`);
-                    continue;
-                }
-                throw error;
-            }
-            /*
-             * The files in the archive are owned by uid 1001: don't
-             * restore the owner if the action is run by root, say, in
-             * a container job.
-             */
-            const unpacked = await tc.extractTar(archive, undefined, [
-                'xz',
-                '--no-same-owner'
-            ]);
-            /*
-             * The tool cache may be on another filesystem than the
-             * temporary directory, say, both are separate mounts in a
-             * container job. So tt is copied, not moved.
-             */
-            const dir = await tc.cacheFile(path.join(unpacked, 'tt'), 'tt', 'tt', version, arch);
-            await io.rmRF(unpacked);
-            await io.rmRF(archive);
-            core.info(`tt ${version} is installed into ${dir}`);
-            core.addPath(dir);
-            return;
-        }
-        throw new Error(`There is no ${tt_name} release for ${arch}`);
-    });
-}
-async function run() {
-    if (process.platform !== 'linux') {
-        core.setFailed(`Action doesn't support ${process.platform} platform`);
-        return;
-    }
-    let tt_prefix;
-    await Promise.resolve()
-        .then(_ => {
-        /*
-         * tt-version is checked before tarantool is installed to
-         * fail early if it is wrong.
-         */
-        tt_prefix = tt_version_prefix();
-        return run_linux();
-    })
-        .then(_ => {
-        return exec.exec('tarantool --version');
-    })
-        .then(async (_) => {
-        if (tt_prefix !== undefined) {
-            await install_tt(tt_prefix);
-            await exec.exec('tt version');
-        }
-    })
-        .catch(error => {
-        if (error instanceof Error) {
-            core.setFailed(error.message);
-        }
-        else {
-            core.setFailed(`No error message`);
-        }
-    });
-}
-// Export core.setOutput() to use in testing of setup-tarantool.
-function setActionOutput(name, value) {
-    core.setOutput(name, value);
 }
 
 

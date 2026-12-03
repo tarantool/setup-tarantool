@@ -6,7 +6,8 @@
   "scripts": {
     "tsc": "tsc && ncc build src/main.ts -o dist/main",
     "format": "prettier --write **/*.ts",
-    "pre-checkin": "npm run format && npm run tsc"
+    "pre-checkin": "npm run format && npm run tsc",
+    "test": "tsc && node --test lib/*.test.js"
   },
   "repository": {
     "type": "git",
